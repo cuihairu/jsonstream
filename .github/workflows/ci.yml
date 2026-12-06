@@ -21,10 +21,16 @@ jobs:
       matrix:
         go: ['1.24', 'stable']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      # cache: false -- pure-stdlib repo has no go.sum, so setup-go's implicit
+      # GOCACHE keyed on go.sum is effectively a single frozen key; one poisoned
+      # entry ("export data version 5 > maximum supported 4") then fails every
+      # run forever (observed 2026-11-03..12-06). Build cache is worthless here
+      # (stdlib-only, ~30s), so just opt out.
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
+          cache: false
       - run: go vet ./...
       # -count=1 不是冗余：setup-go 默认开 cache（keyed on go.sum），GOCACHE
       # 命中时 go test 直接报 (cached) 并不执行任何测试——只改文档/工作流的
