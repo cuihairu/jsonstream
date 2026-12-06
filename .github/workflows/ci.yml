@@ -76,17 +76,29 @@ jobs:
           revive -set_exit_status ./...
       # staticcheck 必须与工具链配套：老版本读不懂新工具链的 export data
       # （实测 2025.1.1 对 go1.27 报 "export data version 4 is greater than
-      # maximum supported version 2"），2026.2.1 是与 stable 实测兼容的钉版。
+      # maximum supported version 2"；go1.27.2 起 stdlib export data 升到
+      # v5，2026.2.1 报 "version 5 is greater than maximum supported
+      # version 4"，2026-11-03 起红至今）。2026.2.2 的发布说明明确加了
+      # "supports the updated export data format used by Go 1.27.2"，
+      # 实测对 go1.27.4 全绿，是与 stable 配套的钉版。
       - name: staticcheck
         if: matrix.go == 'stable'
         run: |
-          go install honnef.co/go/tools/cmd/staticcheck@2026.2.1
+          go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
           staticcheck ./...
+      # gocritic v0.15.0（已是最新，无更新可升）在 go1.27.2+ 工具链下对
+      # go.mod 语言版本 < 1.27 的模块退化：sloppyTypeAssert 把每一条类型
+      # 断言都判成 "from/to identical"（10 行探针可复现，sync.Pool 的
+      # any->具体类型 也中招），纯噪声。降版无效（v0.14.4 的 x/tools
+      # v0.38 读不了 v5 export data），换构建工具链也无效（病灶在
+      # x/tools v0.49 的加载路径）。上游修复前禁用这一个 checker，
+      # 其余 checker 不受影响（本地实测全套通过）；修复发布后删掉
+      # -disable 即可恢复。
       - name: gocritic
         if: matrix.go == 'stable'
         run: |
           go install github.com/go-critic/go-critic/cmd/gocritic@v0.15.0
-          gocritic check ./...
+          gocritic check -disable=sloppyTypeAssert ./...
       # nilness 随 x/tools 走，按模块版本钉（与 stable 实测兼容）。
       - name: nilness
         if: matrix.go == 'stable'
